@@ -600,6 +600,27 @@ public:
   DynamicJsonDocument insertDatainDatabaseWithResponse(const String &productId, const String &deviceId, const String &tableName, std::function<void(JsonObject &)> dataBuilder);
 
   /**
+   * @brief Insert several rows in one request (1–100). Use this when a device
+   *        collects readings and sends them together: one HTTPS request instead
+   *        of one per reading saves power, data and server load.
+   *
+   * @param productId Product ID from Hyperwisor dashboard
+   * @param deviceId Device ID to associate data with
+   * @param tableName Database table name
+   * @param count Number of rows (1–100)
+   * @param rowBuilder Called once per row with its index and an empty JSON object to fill
+   * @return true when every row was stored
+   *
+   * Example:
+   * ```cpp
+   * float temps[10];  // filled once a minute
+   * device.insertDatainDatabaseBatch(productId, device.getDeviceId(), "sensor_readings", 10,
+   *   [&](int i, JsonObject &row) { row["temperature"] = temps[i]; });
+   * ```
+   */
+  bool insertDatainDatabaseBatch(const String &productId, const String &deviceId, const String &tableName, int count, std::function<void(int, JsonObject &)> rowBuilder);
+
+  /**
    * @brief Retrieve data from database
    * 
    * @param productId Product ID from Hyperwisor dashboard

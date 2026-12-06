@@ -44,6 +44,7 @@ info	KEYWORD2
 initNTP	KEYWORD2
 insertDatainDatabase	KEYWORD2
 insertDatainDatabaseWithResponse	KEYWORD2
+insertDatainDatabaseBatch	KEYWORD2
 isNikolaindustryRealtimeConnected	KEYWORD2
 loadGPIOState	KEYWORD2
 loop	KEYWORD2

@@ -902,6 +902,42 @@ void HyperwisorIOT::insertDatainDatabase(const String &productId, const String &
   http.end();
 }
 
+// Insert several rows in one request (1–100 rows).
+bool HyperwisorIOT::insertDatainDatabaseBatch(const String &productId, const String &deviceId, const String &tableName, int count, std::function<void(int, JsonObject &)> rowBuilder) {
+  if (apiKey.isEmpty() || secretKey.isEmpty()) { Serial.println("API keys not set. Please call setApiKeys() first."); return false; }
+  if (WiFi.status() != WL_CONNECTED) { Serial.println("No WiFi connection."); return false; }
+  if (count < 1 || count > 100) { Serial.println("Batch size must be 1 to 100 rows."); return false; }
+
+  DynamicJsonDocument doc(512 + count * 256);
+  JsonObject root = doc.to<JsonObject>();
+  root["product_id"] = productId;
+  root["device_id"] = deviceId;
+  root["table_name"] = tableName;
+  JsonArray rows = root.createNestedArray("rows");
+  for (int i = 0; i < count; i++) {
+    JsonObject row = rows.createNestedObject();
+    rowBuilder(i, row);
+  }
+  if (doc.overflowed()) { Serial.println("Batch too large for memory: send fewer rows."); return false; }
+
+  WiFiClientSecure client;
+  client.setInsecure();
+  HTTPClient http;
+  http.begin(client, "https://cgsuxlbravclbbpnvfky.supabase.co/functions/v1/manufacturer-api/database/runtime-data/batch");
+  http.addHeader("Content-Type", "application/json");
+  http.addHeader("x-api-key", this->apiKey);
+  http.addHeader("x-secret-key", this->secretKey);
+
+  String body;
+  serializeJson(doc, body);
+  int code = http.POST(body);
+  bool ok = code == 200;
+  if (ok) Serial.println("Batch stored: " + String(count) + " rows");
+  else Serial.println("Batch failed. HTTP " + String(code) + (code > 0 ? ": " + http.getString() : ""));
+  http.end();
+  return ok;
+}
+
 // Insert data into a database and get a response
 DynamicJsonDocument HyperwisorIOT::insertDatainDatabaseWithResponse(const String &productId, const String &deviceId, const String &tableName, std::function<void(JsonObject &)> dataBuilder) {
   // Create a JSON document to hold the response
