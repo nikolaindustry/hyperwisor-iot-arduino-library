@@ -6,6 +6,20 @@ exist in this repository but never reached anyone installing from Library
 Manager. Updating from 3.0.0 therefore brings four releases at once, including
 a security fix.
 
+## 3.4.0
+
+Send many readings in one request.
+
+- **`insertDatainDatabaseBatch(productId, deviceId, tableName, count, rowBuilder)`**
+  stores 1–100 rows with a single HTTPS call and returns `true` when all were
+  stored. A device that collects readings and sends them together uses less
+  power and data, and puts far less load on the server than one request per
+  reading.
+- The server now checks every write: the table must exist in the product's
+  database, the device must belong to the product, each row must be at most
+  8 KB, and a device may write up to 120 rows a minute. Existing
+  `insertDatainDatabase` calls are unchanged.
+
 ## 3.3.4
 
 Two diagrams, because some of this is a shape rather than a list.
