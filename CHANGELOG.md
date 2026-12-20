@@ -6,6 +6,27 @@ exist in this repository but never reached anyone installing from Library
 Manager. Updating from 3.0.0 therefore brings four releases at once, including
 a security fix.
 
+## 3.5.0
+
+Name the device from the sketch.
+
+- **`setDeviceName(name)`** sets what the router shows in its client list.
+  Every unit used to report `NIKOLAINDUSTRY_Device`, so four of them in one
+  house were four identical rows with no way to tell them apart. A hostname
+  may only contain letters, digits and hyphens, so anything else becomes a
+  hyphen and the result is trimmed to 32 characters -- `"Kitchen Boiler"`
+  reaches the router as `Kitchen-Boiler` instead of being dropped.
+- **`setProvisioningAP(ssid)`** changes the setup network's name while keeping
+  the library's default password. The existing two-argument form is unchanged.
+- **`macSuffix()`** returns the last three bytes of the chip's MAC, for
+  building a name that is unique per unit.
+- Both names must be set before `begin()`: the access point is raised inside
+  it, and the hostname goes out in the DHCP request.
+- The provisioning example told you to join `NIKOLAINDUSTRY_Setup`, which no
+  version of this library has ever advertised. Corrected, and it now shows
+  both calls. `keywords.txt` had also drifted: `setProvisioningAP` and
+  `setFirmwareVersion` were missing, so neither highlighted in the IDE.
+
 ## 3.4.0
 
 Send many readings in one request.

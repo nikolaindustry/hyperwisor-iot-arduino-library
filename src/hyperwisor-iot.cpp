@@ -163,9 +163,8 @@ void HyperwisorIOT::startAPMode()
   // just as easily configure their neighbour's device. Append the last three
   // bytes of the MAC unless the sketch chose its own name.
   if (!apNameFixed) {
-    String mac = WiFi.macAddress();      // AA:BB:CC:DD:EE:FF
-    mac.replace(":", "");
-    if (mac.length() >= 6) apSSID += "-" + mac.substring(mac.length() - 6);
+    String suffix = macSuffix();
+    if (suffix.length() == 6) apSSID += "-" + suffix;
     apNameFixed = true;                  // only ever append once
   }
 
@@ -319,8 +318,9 @@ void HyperwisorIOT::getcredentials()
 void HyperwisorIOT::connectToWiFi()
 {
   extern bool wasConnected;
-  const char *hostname = "NIKOLAINDUSTRY_Device";
-  WiFi.setHostname(hostname);
+  // Set before mode()/begin(): the hostname goes out in the DHCP request, so
+  // changing it afterwards does not reach the router until the next lease.
+  WiFi.setHostname(deviceLabel.c_str());
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);
   WiFi.begin(ssid.c_str(), password.c_str());
@@ -464,6 +464,54 @@ void HyperwisorIOT::setProvisioningAP(const String &ssid, const String &password
   apSSID = ssid;
   apPassword = password;
   apNameFixed = true;   // keep the sketch's name; do not append a MAC suffix
+}
+
+void HyperwisorIOT::setProvisioningAP(const String &ssid)
+{
+  apSSID = ssid;
+  apNameFixed = true;   // keep the sketch's name; do not append a MAC suffix
+}
+
+String HyperwisorIOT::macSuffix()
+{
+  String mac = WiFi.macAddress();        // AA:BB:CC:DD:EE:FF
+  mac.replace(":", "");
+  return mac.length() >= 6 ? mac.substring(mac.length() - 6) : mac;
+}
+
+void HyperwisorIOT::setDeviceName(const String &name)
+{
+  // A DHCP hostname is not free text. Routers accept letters, digits and
+  // hyphens; a space or an underscore is dropped or mangles the whole name
+  // depending on the router, which looks like the call did nothing. Convert
+  // rather than refuse, so "Kitchen Boiler" shows up as "Kitchen-Boiler"
+  // instead of silently not appearing at all.
+  String clean;
+  clean.reserve(name.length());
+  for (size_t i = 0; i < name.length(); i++)
+  {
+    char c = name[i];
+    bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+              (c >= '0' && c <= '9') || c == '-';
+    if (ok)
+      clean += c;
+    else if (clean.length() && clean[clean.length() - 1] != '-')
+      clean += '-';                      // one hyphen per run of junk
+  }
+  while (clean.length() && clean[clean.length() - 1] == '-')
+    clean.remove(clean.length() - 1);    // no trailing hyphen
+  if (clean.length() > 32)
+    clean = clean.substring(0, 32);
+  while (clean.length() && clean[clean.length() - 1] == '-')
+    clean.remove(clean.length() - 1);    // nor after the trim
+
+  // Nothing usable left: keep the previous name rather than go nameless.
+  if (!clean.length())
+  {
+    Serial.println("setDeviceName: nothing usable in \"" + name + "\"; keeping " + deviceLabel);
+    return;
+  }
+  deviceLabel = clean;
 }
 
 void HyperwisorIOT::setConnectionStatusHandler(std::function<void(bool)> cb)

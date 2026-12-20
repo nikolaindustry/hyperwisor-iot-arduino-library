@@ -98,8 +98,36 @@ flowchart TD
 > never registers its key, and is refused as `unknown device`. Re-provision it
 > through the app to fix this. There is no insecure fallback to wait for.
 
-Change the access point with `setProvisioningAP()` before `begin()` if the
-defaults do not suit your product.
+### Naming the device
+
+Two names a customer sees, both set from the sketch before `begin()`.
+
+```cpp
+device.setProvisioningAP("Acme-Boiler-" + device.macSuffix());  // the setup network
+device.setDeviceName("Acme Boiler Kitchen");                    // the router's client list
+```
+
+| | Default | Set with |
+|---|---|---|
+| The setup access point | `Hyperwisor-Setup-XXXXXX` | `setProvisioningAP(ssid)` or `setProvisioningAP(ssid, password)` |
+| The name the router shows | `NIKOLAINDUSTRY_Device` | `setDeviceName(name)` |
+
+`XXXXXX` is the last three bytes of the chip's MAC, also available on its own
+as `macSuffix()`. It is appended **only** to the library's default — a name you
+choose is used exactly as written, so add the suffix yourself if two of your
+boards might be in setup mode at the same bench. Without it they advertise the
+same network and a customer can configure the wrong one.
+
+`setDeviceName()` sets the DHCP hostname. Routers accept only letters, digits
+and hyphens, so spaces, underscores and accents become hyphens and the result
+is trimmed to 32 characters: `"Acme Boiler Kitchen"` arrives as
+`Acme-Boiler-Kitchen`. A name that sanitises to nothing is ignored rather than
+leaving the device nameless. Some routers cache the first hostname they saw
+for a MAC address, so a unit that has already joined may keep its old name
+until the lease expires.
+
+Both must be set before `begin()`: the access point is raised inside it, and
+the hostname goes out in the DHCP request.
 
 ---
 
@@ -388,7 +416,9 @@ Call these **before** `begin()`.
 | Method | Use |
 |---|---|
 | `setFirmwareVersion("1.4.2")` | Reported to the platform; drives OTA comparisons |
-| `setProvisioningAP(ssid, password)` | Name and secure your own setup access point |
+| `setProvisioningAP(ssid[, password])` | Name and secure your own setup access point |
+| `setDeviceName("Boiler Kitchen")` | The name the router shows in its client list |
+| `macSuffix()` | Last three MAC bytes, for building a per-unit name |
 | `setRelayHost(host, port)` | Point at a different relay. Rarely needed |
 | `setApiKeys(apiKey, secretKey)` | Credentials for platform services that need them |
 
@@ -428,7 +458,7 @@ Call these **before** `begin()`.
 | `setCredentials` · `setWiFiCredentials` · `setDeviceId` · `setUserId` | Set credentials in code |
 | `hasCredentials` · `clearCredentials` | Inspect or wipe them |
 | `registerPublicKey(baseUrl, token)` | Register the key without the app |
-| `setFirmwareVersion` · `setProvisioningAP` · `setRelayHost` · `setApiKeys` | Configure before `begin()` |
+| `setFirmwareVersion` · `setProvisioningAP` · `setDeviceName` · `macSuffix` · `setRelayHost` · `setApiKeys` | Configure before `begin()` |
 | `onboardDevice` · `sendSMS` · `authenticateUser` | Platform services |
 
 ---

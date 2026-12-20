@@ -155,6 +155,51 @@ public:
   void setProvisioningAP(const String &ssid, const String &password);
 
   /**
+   * Override only the provisioning access point's name, keeping the library's
+   * default password.
+   *
+   * Call it BEFORE begin(). Use this when the name is what matters -- a
+   * customer looking for your brand in their phone's Wi-Fi list -- and the
+   * published default password is acceptable. Read the warning above before
+   * shipping: that password is in every binary.
+   *
+   * Like the two-argument form, the name you give is used exactly. The MAC
+   * suffix is only appended to the library's own default, so two of your
+   * boards in setup mode at the same bench will advertise the same SSID.
+   * Append something per-unit yourself if that matters:
+   *
+   *   hyperwisor.setProvisioningAP("Acme-Boiler-" + hyperwisor.macSuffix());
+   */
+  void setProvisioningAP(const String &ssid);
+
+  /**
+   * Set the name this device shows under in a router's client list.
+   *
+   * Call it BEFORE begin(). This is the DHCP hostname. Without it every unit
+   * appears as "NIKOLAINDUSTRY_Device", so a house with four of them has four
+   * identical rows and no way to tell which is which.
+   *
+   * Routers only accept letters, digits and hyphens, so anything else -- a
+   * space, an underscore, an accent -- is turned into a hyphen, and the result
+   * is trimmed to 32 characters. "Kitchen Boiler" arrives as "Kitchen-Boiler".
+   * A name that sanitises to nothing is ignored rather than leaving the device
+   * nameless.
+   *
+   * Some routers cache the first hostname they saw for a MAC address, so a
+   * unit that has already joined may keep its old name until its lease expires
+   * or the router is restarted.
+   */
+  void setDeviceName(const String &name);
+
+  /**
+   * The last three bytes of this chip's MAC, as six hex characters.
+   *
+   * Useful for building a name that is unique per unit. Available before
+   * begin(), since it only reads the chip.
+   */
+  String macSuffix();
+
+  /**
    * @brief Send custom message to a target device/dashboard
    * 
    * @param targetId Target device ID or dashboard ID to send message to
@@ -795,6 +840,9 @@ private:
   // Provisioning access point. The SSID gets a per-device suffix at startAPMode()
   // so two unprovisioned boards on one bench are telling apart, and so a customer
   // joins their own device rather than a neighbour's. See setProvisioningAP().
+  // The name a router shows for this device. Settable with setDeviceName();
+  // the default is what every unit reported before that existed.
+  String deviceLabel = "NIKOLAINDUSTRY_Device";
   String apSSID = "Hyperwisor-Setup";
   String apPassword = "0123456789";
   bool apNameFixed = false;   // true once a sketch has set its own
