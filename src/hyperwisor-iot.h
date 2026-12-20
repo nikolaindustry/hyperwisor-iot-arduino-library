@@ -173,6 +173,20 @@ public:
   void setProvisioningAP(const String &ssid);
 
   /**
+   * Override only the provisioning access point's password, keeping the
+   * library's default name.
+   *
+   * Call it BEFORE begin(). The default name still gets this chip's MAC
+   * suffix, so units stay distinguishable; only the password changes.
+   *
+   * WPA2 needs at least 8 characters. A shorter one is refused -- the radio
+   * would otherwise fall back to an OPEN access point, which is worse than
+   * the published default and gives no sign that it happened. An empty
+   * password is taken as a deliberate open network and allowed.
+   */
+  void setProvisioningPassword(const String &password);
+
+  /**
    * Set the name this device shows under in a router's client list.
    *
    * Call it BEFORE begin(). This is the DHCP hostname. Without it every unit
@@ -192,10 +206,19 @@ public:
   void setDeviceName(const String &name);
 
   /**
+   * The name that will be given to the router, after sanitising.
+   *
+   * Read it back to see what setDeviceName() actually kept -- useful when a
+   * name contained characters a hostname cannot carry.
+   */
+  String getDeviceName();
+
+  /**
    * The last three bytes of this chip's MAC, as six hex characters.
    *
-   * Useful for building a name that is unique per unit. Available before
-   * begin(), since it only reads the chip.
+   * Useful for building a name that is unique per unit. Read from the eFuse,
+   * so it is correct before begin() -- unlike WiFi.macAddress(), which has
+   * nothing to report until Wi-Fi has started and answers with zeros.
    */
   String macSuffix();
 

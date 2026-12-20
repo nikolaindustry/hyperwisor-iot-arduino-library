@@ -18,8 +18,17 @@ Name the device from the sketch.
   reaches the router as `Kitchen-Boiler` instead of being dropped.
 - **`setProvisioningAP(ssid)`** changes the setup network's name while keeping
   the library's default password. The existing two-argument form is unchanged.
+- **`setProvisioningPassword(password)`** changes the setup network's password
+  while keeping the default name. Under 8 characters is refused and the
+  previous password kept: WPA2 cannot take a shorter key, and `softAP()`
+  answers one by bringing the network up **open**, silently, so a product
+  shipped that way looks secured and is not.
 - **`macSuffix()`** returns the last three bytes of the chip's MAC, for
-  building a name that is unique per unit.
+  building a name that is unique per unit. It reads the eFuse rather than
+  `WiFi.macAddress()`, which has nothing to report before Wi-Fi has started
+  and answers with zeros -- the first build of this feature produced
+  `Acme-Boiler-000000` on a chip whose MAC ends 72:1d:30, found by flashing it.
+- **`getDeviceName()`** reads back the sanitised router name.
 - Both names must be set before `begin()`: the access point is raised inside
   it, and the hostname goes out in the DHCP request.
 - The provisioning example told you to join `NIKOLAINDUSTRY_Setup`, which no

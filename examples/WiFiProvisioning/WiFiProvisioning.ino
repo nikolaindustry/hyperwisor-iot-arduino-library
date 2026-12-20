@@ -42,6 +42,12 @@ void setup() {
   // public, and print the password on the unit:
   // device.setProvisioningAP("Acme-Boiler", "your-own-password");
   //
+  // Or change only the password, keeping the library's default name:
+  // device.setProvisioningPassword("your-own-password");
+  //
+  // WPA2 needs 8 characters or more. A shorter one is refused rather than
+  // quietly bringing the network up with no password at all.
+  //
   // The name you give is used exactly as written. The MAC suffix is only
   // appended to the library's own default, which is why it is added by hand
   // above — without it, two of your boards in setup mode at the same bench

@@ -109,7 +109,9 @@ device.setDeviceName("Acme Boiler Kitchen");                    // the router's 
 
 | | Default | Set with |
 |---|---|---|
-| The setup access point | `Hyperwisor-Setup-XXXXXX` | `setProvisioningAP(ssid)` or `setProvisioningAP(ssid, password)` |
+| The setup access point's name | `Hyperwisor-Setup-XXXXXX` | `setProvisioningAP(ssid)` |
+| Its password | published default, in every binary | `setProvisioningPassword(password)` |
+| Both at once | — | `setProvisioningAP(ssid, password)` |
 | The name the router shows | `NIKOLAINDUSTRY_Device` | `setDeviceName(name)` |
 
 `XXXXXX` is the last three bytes of the chip's MAC, also available on its own
@@ -125,6 +127,14 @@ is trimmed to 32 characters: `"Acme Boiler Kitchen"` arrives as
 leaving the device nameless. Some routers cache the first hostname they saw
 for a MAC address, so a unit that has already joined may keep its old name
 until the lease expires.
+
+`getDeviceName()` reads back what was kept, which is worth checking the first
+time a name contains anything unusual.
+
+WPA2 needs a password of at least 8 characters. A shorter one is refused and
+the previous password kept, because `softAP()` answers a short key by bringing
+the network up **open** with nothing in the log to say so — a product shipped
+that way looks secured and is not.
 
 Both must be set before `begin()`: the access point is raised inside it, and
 the hostname goes out in the DHCP request.
@@ -417,7 +427,9 @@ Call these **before** `begin()`.
 |---|---|
 | `setFirmwareVersion("1.4.2")` | Reported to the platform; drives OTA comparisons |
 | `setProvisioningAP(ssid[, password])` | Name and secure your own setup access point |
+| `setProvisioningPassword(password)` | Change the AP password, keep the default name |
 | `setDeviceName("Boiler Kitchen")` | The name the router shows in its client list |
+| `getDeviceName()` | Read back the sanitised router name |
 | `macSuffix()` | Last three MAC bytes, for building a per-unit name |
 | `setRelayHost(host, port)` | Point at a different relay. Rarely needed |
 | `setApiKeys(apiKey, secretKey)` | Credentials for platform services that need them |

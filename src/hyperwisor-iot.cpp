@@ -1,4 +1,5 @@
 #include "hyperwisor-iot.h"
+#include <esp_mac.h>   // esp_read_mac: the MAC before Wi-Fi is up
 
 Preferences preferences;
 Preferences gpioPreferences;
@@ -472,11 +473,38 @@ void HyperwisorIOT::setProvisioningAP(const String &ssid)
   apNameFixed = true;   // keep the sketch's name; do not append a MAC suffix
 }
 
+String HyperwisorIOT::getDeviceName()
+{
+  return deviceLabel;
+}
+
+void HyperwisorIOT::setProvisioningPassword(const String &password)
+{
+  // WPA2 will not take a key under 8 characters. Arduino's softAP() answers a
+  // short one by bringing the network up OPEN, with nothing in the log to say
+  // so -- a product shipped that way looks secured and is not. Refuse instead,
+  // and keep whatever password was already set.
+  if (password.length() > 0 && password.length() < 8)
+  {
+    Serial.println("setProvisioningPassword: WPA2 needs 8 characters or more; keeping the previous password");
+    return;
+  }
+  apPassword = password;
+}
+
 String HyperwisorIOT::macSuffix()
 {
-  String mac = WiFi.macAddress();        // AA:BB:CC:DD:EE:FF
-  mac.replace(":", "");
-  return mac.length() >= 6 ? mac.substring(mac.length() - 6) : mac;
+  // Read the eFuse, not WiFi.macAddress(). Arduino's version asks the Wi-Fi
+  // driver, which has nothing to answer with until Wi-Fi has been started --
+  // called from a sketch's setup() before begin() it returns 00:00:00:00:00:00,
+  // and the name built from it came out as "...-000000" on every unit. Measured
+  // on an ESP32-D0WD-V3 whose MAC is b4:a6:4a:72:1d:30.
+  uint8_t mac[6] = {0};
+  if (esp_read_mac(mac, ESP_MAC_WIFI_STA) != ESP_OK)
+    return String();
+  char buf[7];
+  snprintf(buf, sizeof(buf), "%02X%02X%02X", mac[3], mac[4], mac[5]);
+  return String(buf);
 }
 
 void HyperwisorIOT::setDeviceName(const String &name)

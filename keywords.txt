@@ -69,6 +69,7 @@ setHost	KEYWORD2
 setOnConnectionStatusChange	KEYWORD2
 setOnMessageCallback	KEYWORD2
 setProvisioningAP	KEYWORD2
+setProvisioningPassword	KEYWORD2
 setRelayHost	KEYWORD2
 setTimezone	KEYWORD2
 setUserCommandHandler	KEYWORD2
