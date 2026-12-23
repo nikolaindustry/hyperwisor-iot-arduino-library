@@ -363,6 +363,14 @@ void HyperwisorIOT::setupMessageHandler()
                                   JsonArray commands = payload["commands"];
                                   this->newtarget = msg["from"] | "";
 
+                                  // Who to answer, and what to call the answer.
+                                  // A caller that wants to hear back puts an id
+                                  // on the payload; one that does not, does not,
+                                  // and gets the old silent behaviour unchanged.
+                                  this->replyId = payload["id"] | "";
+                                  this->replyTo = this->newtarget;
+                                  this->replySent = false;
+
                                   for (JsonObject commandObj : commands)
                                   {
                                     const char *command = commandObj["command"];
@@ -443,13 +451,90 @@ void HyperwisorIOT::setupMessageHandler()
                                   if (userCommandCallback)
                                   {
                                     userCommandCallback(msg); // Pass entire message to the user's custom logic
-                                  } });
+                                  }
+
+                                  // Spec R1: every command replies. A handler
+                                  // that answered has set replySent; one that
+                                  // did not gets this, so a sketch which never
+                                  // thought about replying is still not silent.
+                                  //
+                                  // Marked `auto` rather than dressed up as a
+                                  // confirmation: all this says is that the
+                                  // device received the command and did not
+                                  // object. It is not the device reporting its
+                                  // state, and a caller must be able to tell
+                                  // the difference.
+                                  if (!this->replySent && this->replyId.length() > 0)
+                                  {
+                                    this->sendReply("ok", [](JsonObject &o) { o["auto"] = true; });
+                                  }
+                                  this->replyId = "";
+                                  this->replyTo = ""; });
 }
 
 // Set the user's custom command handler
 void HyperwisorIOT::setUserCommandHandler(UserCommandCallback cb)
 {
   userCommandCallback = cb;
+}
+
+// ---------------------------------------------------------------------------
+// Answering a command.
+//
+// Until now this library never answered anything. A command arrived, the
+// sketch acted on it, and the platform learned nothing -- so a dashboard
+// showed what it hoped rather than what the machine did, and a rule or an AI
+// had no way to verify its own work. See docs/signals-v1-spec.md section 4.
+//
+// The correlation id travels inside the existing payload, so a device running
+// this code still talks to an older platform and a device running older code
+// still talks to this one. The platform fills in `no_response` for the latter.
+// ---------------------------------------------------------------------------
+
+void HyperwisorIOT::sendReply(const char *result, std::function<void(JsonObject &)> extra)
+{
+  // Nothing to correlate with, or already answered: say nothing. Two replies
+  // to one id would be worse than none -- the caller would resolve on the
+  // first and the second would look like an unsolicited frame.
+  if (replyId.length() == 0 || replySent || replyTo.length() == 0) return;
+  replySent = true;
+
+  String id = replyId;
+  realtime.sendTo(replyTo, [id, result, extra](JsonObject &payload) {
+    payload["hyperwisor"] = "1";
+    payload["id"] = id;
+    payload["result"] = result;
+    if (extra) extra(payload);
+  });
+}
+
+void HyperwisorIOT::replyOk()
+{
+  sendReply("ok", nullptr);
+}
+
+void HyperwisorIOT::replyOk(std::function<void(JsonObject &state)> stateBuilder)
+{
+  sendReply("ok", [stateBuilder](JsonObject &payload) {
+    JsonObject state = payload["state"].to<JsonObject>();
+    if (stateBuilder) stateBuilder(state);
+  });
+}
+
+void HyperwisorIOT::replyError(const char *code, const char *reason)
+{
+  sendReply("error", [code, reason](JsonObject &payload) {
+    payload["code"] = code ? code : "error";
+    payload["reason"] = reason ? reason : "";
+  });
+}
+
+void HyperwisorIOT::replyAccepted(const char *handle, uint32_t etaSeconds)
+{
+  sendReply("accepted", [handle, etaSeconds](JsonObject &payload) {
+    if (handle) payload["handle"] = handle;
+    if (etaSeconds > 0) payload["eta_s"] = etaSeconds;
+  });
 }
 
 // The transport already tracks this; it was just unreachable. `realtime` is

@@ -107,6 +107,56 @@ public:
   void setUserCommandHandler(UserCommandCallback cb);
 
   /**
+   * @brief Answer the command currently being handled.
+   *
+   * Every command gets an answer. A caller that cannot hear back is guessing
+   * about hardware, and that is the whole reason this exists: a person can
+   * look at the pump, a rule or an AI cannot. See docs/signals-v1-spec.md §4
+   * in the platform repo for the contract.
+   *
+   * Call one of these from inside your command handler. If you call none, the
+   * library acknowledges on your behalf when the handler returns, so silence
+   * is impossible — including from a sketch that never thought about it. That
+   * automatic answer is marked `auto` so the platform can tell "the firmware
+   * confirmed, and here is the state" from "the firmware did not object".
+   *
+   * Replying twice is ignored; the first answer wins.
+   *
+   * ```cpp
+   * device.setUserCommandHandler([](JsonObject &msg) {
+   *   JsonObject p = device.findParams(msg["payload"], "PUMP", "SET_STATE");
+   *   if (p.isNull()) return;                       // not for us; auto-ack
+   *   if (dryRunLock) { device.replyError("refused", "dry-run lock is set"); return; }
+   *   setPump(strcmp(p["state"] | "OFF", "ON") == 0);
+   *   device.replyOk([](JsonObject &state) { state["pump"] = pumpOn ? "ON" : "OFF"; });
+   * });
+   * ```
+   */
+  void replyOk();
+
+  /** @brief Done, and here is what the signals now read.
+   *  Spec R4: the reply carries resulting state, so a caller can verify its
+   *  own work rather than assume it. */
+  void replyOk(std::function<void(JsonObject &state)> stateBuilder);
+
+  /** @brief Refused. `reason` is shown to a person, so write it for one.
+   *  "dry-run lock is set" beats "ERR_017". */
+  void replyError(const char *code, const char *reason);
+
+  /** @brief Started, and it takes a while — a tank fill, an OTA.
+   *
+   *  Not optional politeness. Without it a caller sees a timeout, assumes
+   *  failure and retries, which on a pump means starting it twice.
+   *  @param handle something to ask about later
+   *  @param etaSeconds rough duration; 0 if unknown */
+  void replyAccepted(const char *handle, uint32_t etaSeconds);
+
+  /** @brief Whether the command in hand asked for an answer.
+   *  False for a command from an older caller that set no id — there is
+   *  nothing to correlate a reply with, so nothing is sent. */
+  bool replyExpected() const { return replyId.length() > 0; }
+
+  /**
    * @brief Called when the secure channel comes up or goes down.
    *
    * `true` means authenticated and ready to send; `false` means the socket
@@ -854,6 +904,12 @@ private:
 
   // User-defined command callback
   UserCommandCallback userCommandCallback = nullptr;
+
+  // The command being handled right now: its correlation id, who to answer,
+  // and whether an answer has already gone. Cleared once the handler returns.
+  String replyId, replyTo;
+  bool replySent = false;
+  void sendReply(const char *result, std::function<void(JsonObject &)> extra);
 
   // Credentials and config
   String ssid, password, userid, deviceid, productid, email, loaclip, macid, newtarget, versionid;
